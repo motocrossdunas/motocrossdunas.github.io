@@ -27,15 +27,16 @@ body:not(.garaje) #gar,.garaje #hud,.garaje #chips,.garaje #pad,.garaje #cap{dis
 #fin h1{margin:0;font:italic 700 40px 'Barlow Condensed',sans-serif}#tiempo{font-size:52px;font-weight:700;color:var(--a);font-variant-numeric:tabular-nums}
 #fin button{width:100%;margin-top:8px;font-size:24px;padding:8px}
 .fin #fin{display:block}.fin #pad,.fin #cap,.fin #chips{display:none}
-#gar{max-height:62%;touch-action:pan-y}#gar input{width:100%;box-sizing:border-box;font:inherit;font-size:20px;background:#0006;color:var(--t);border:1px solid #fff5;border-radius:4px;padding:6px 8px;margin-top:8px;user-select:text;-webkit-user-select:text}
+#gar{max-height:62%;touch-action:pan-y}#tabla span{float:right}#tabla small{margin-left:6px;opacity:.8}#gar input,#gar select{width:100%;box-sizing:border-box;font:inherit;font-size:20px;background:#0006;color:var(--t);border:1px solid #fff5;border-radius:4px;padding:6px 8px;margin-top:8px;user-select:text;-webkit-user-select:text}
 #motos{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:8px}#motos button{border-bottom:5px solid}#motos button[aria-pressed=true]{background:#fff3;border-top-color:var(--a)}
 #niv{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:6px}button:disabled{opacity:.35}
 #chips,#cap{display:none!important}.fin #hud{display:none}#hud{right:56px;font-size:24px;font-variant-numeric:tabular-nums}
 #cuenta{position:fixed;left:0;right:0;top:28%;text-align:center;font-size:110px;font-weight:700;text-shadow:0 2px 12px #000c;pointer-events:none}
 #casa{position:fixed;right:10px;top:calc(env(safe-area-inset-top,0px) + 10px);font-size:24px}
 .garaje #cuenta,.garaje #casa,.fin #casa{display:none}
+#gar select,#gar option{background:#1a1014;color:var(--t)}
 </style></head><body>
-<div id="gar"><h1>Garaje</h1><input id="nom" maxlength="16" placeholder="Tu nombre de piloto" aria-label="Tu nombre de piloto"><h2>Los 50 más rápidos (1 vuelta)</h2><div id="modo"></div><ol id="tabla"></ol><button id="go" class="on">Empezar carrera</button></div>
+<div id="gar"><h1>Garaje</h1><input id="nom" maxlength="16" placeholder="Tu nombre de piloto" aria-label="Tu nombre de piloto"><select id="pais" aria-label="Tu país"></select><h2>Los 50 más rápidos (1 vuelta)</h2><div id="modo"></div><ol id="tabla"></ol><button id="go" class="on">Empezar carrera</button></div>
 <div id="fin"><h1 id="puesto"></h1><div id="tiempo"></div><div id="record"></div><button id="rep" class="on">Repetir</button><button id="irg">Ir al garaje</button></div>
 <div id="hud"><span id="crono">0:00.00</span><span id="vel">0 km/h</span><span id="marcha">Marcha N</span></div>
 <div id="chips"></div><div id="cap"></div>
@@ -248,7 +249,7 @@ function next(){while(auto<10&&on[auto])auto++;if(auto<10){set(auto,1);say(...L[
 
 /* control */
 const key={},map={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};
-for(const [e,v] of[['keydown',1],['keyup',0]])addEventListener(e,ev=>{if(ev.target.tagName==='INPUT')return;const k=ev.key.toLowerCase();if(map[k])ev.preventDefault();key[map[k]||k]=v});
+for(const [e,v] of[['keydown',1],['keyup',0]])addEventListener(e,ev=>{if(/INPUT|SELECT/.test(ev.target.tagName))return;const k=ev.key.toLowerCase();if(map[k])ev.preventDefault();key[map[k]||k]=v});
 document.querySelectorAll('#pad button').forEach(b=>{b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);key[b.dataset.k]=1};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>key[b.dataset.k]=0});
 addEventListener('blur',()=>{for(const k in key)key[k]=0});
 function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h);cam.aspect=w/h;const s=R.getDrawingBufferSize(new T.Vector2());main.setSize(s.x,s.y);waterM.uniforms.res.value.copy(s)}
@@ -261,26 +262,39 @@ const fmt=t=>(t/60|0)+':'+(t%60).toFixed(2).padStart(5,'0');
 function verGaraje(){cargar();document.body.classList.remove('fin');garaje=true;document.body.classList.add('garaje');for(const k in key)key[k]=0;
 pintar()}
 function correr(){garaje=false;document.body.classList.remove('garaje');restart()}
-function guardar(t){nuevo=t;if(!tiempos.length||t<tiempos[0])publicar(t);tiempos=[...tiempos,t].sort((a,b)=>a-b).slice(0,5);try{localStorage.setItem('motodunas.largo',JSON.stringify(tiempos))}catch(e){}
+function guardar(t){nuevo=t;const k=piloto()+'|'+selPais.value;if(k!==subido.k||t<subido.t)publicar(t,k);tiempos=[...tiempos,t].sort((a,b)=>a-b).slice(0,5);try{localStorage.setItem('motodunas.largo',JSON.stringify(tiempos))}catch(e){}
 }
 document.getElementById('rep').onclick=e=>{e.target.blur();restart()};
 document.getElementById('irg').onclick=document.getElementById('casa').onclick=e=>{e.target.blur();done=false;verGaraje()};
-document.getElementById('go').onclick=e=>{e.target.blur();if(!nom.value.trim()){nom.placeholder='Escribe tu nombre para correr';nom.focus();return}correr()};
+document.getElementById('go').onclick=e=>{e.target.blur();if(!nom.value.trim()){nom.placeholder='Escribe tu nombre para correr';nom.focus();return}if(!selPais.value){e.target.textContent='Primero elige tu país';selPais.focus();return}correr()};
 {const b=document.createElement('button');b.textContent='Garaje';b.onclick=()=>{b.blur();done=false;verGaraje()};chips.append(b)}
 let filas=null,tab=null,uid=null;
 const nom=document.getElementById('nom');try{nom.value=localStorage.getItem('motodunas.nombre')||''}catch(e){}
 const piloto=()=>nom.value.trim().slice(0,16)||'Piloto';
+/* país de cada jugador */
+const PAISES='AD AE AF AG AL AM AO AR AT AU AZ BA BB BD BE BF BG BH BI BJ BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CL CM CN CO CR CU CV CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FM FR GA GB GD GE GH GM GN GQ GR GT GW GY HN HR HT HU ID IE IL IN IQ IR IS IT JM JO JP KE KG KH KI KM KN KP KR KW KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MH MK ML MM MN MR MT MU MV MW MX MY MZ NA NE NG NI NL NO NP NR NZ OM PA PE PG PH PK PL PR PS PT PW PY QA RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SY SZ TD TG TH TJ TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VN VU WS XK YE ZA ZM ZW';
+const esPais=c=>/^[A-Z]{2}$/.test(c||''),bandera=c=>String.fromCodePoint(...[...c].map(x=>127397+x.charCodeAt(0)));
+let regiones=null;try{regiones=new Intl.DisplayNames(['es'],{type:'region'})}catch(e){}
+const nombrePais=c=>{try{return regiones.of(c)}catch(e){return c}};
+const selPais=document.getElementById('pais');selPais.add(new Option('Elige tu país',''));
+for(const c of PAISES.split(' ').sort((a,b)=>nombrePais(a).localeCompare(nombrePais(b),'es')))selPais.add(new Option(bandera(c)+' '+nombrePais(c),c));
+try{const c=localStorage.getItem('motodunas.pais');if(esPais(c))selPais.value=c}catch(e){}
+selPais.onchange=()=>{try{localStorage.setItem('motodunas.pais',selPais.value)}catch(e){}document.getElementById('go').textContent='Empezar carrera';pintar()};
+let subido={};try{subido=JSON.parse(localStorage.getItem('motodunas.subido'))||{}}catch(e){}
 nom.onchange=()=>{try{localStorage.setItem('motodunas.nombre',nom.value)}catch(e){}pintar()};
 function pintar(){const ol=document.getElementById('tabla');ol.textContent='';
-const l=filas||tiempos.map(t=>({n:piloto(),t}));
+const l=filas||tiempos.map(t=>({n:piloto(),t,p:selPais.value}));
 document.getElementById('modo').textContent=aviso||(filas?'Todos los jugadores':'Cargando…');
-for(const f of l){const li=document.createElement('li');li.textContent=String(f.n).slice(0,16)+'  '+fmt(Number(f.t));if(filas?f.n===piloto():f.t===nuevo)li.className='nuevo';ol.append(li)}
+for(const f of l){const li=document.createElement('li');li.textContent=String(f.n).slice(0,16);
+if(esPais(f.p)){const m=document.createElement('small');m.textContent=bandera(f.p)+' '+nombrePais(f.p);li.append(m)}
+const h=document.createElement('span');h.textContent=fmt(Number(f.t));li.append(h);if(filas?f.n===piloto()&&f.p===selPais.value:f.t===nuevo)li.className='nuevo';ol.append(li)}
 if(!l.length)ol.textContent='Todavía no hay tiempos'}
 const API='https://kwpafeykjwezilaswqla.supabase.co/rest/v1/tiempos',CLAVE='sb_publishable_rGbEh6A19Zoq9BIp8aeUug_XCP7DxbK';
 let aviso='';
-async function cargar(){try{const x=await fetch(API+'?select=nombre,tiempo&order=tiempo.asc&limit=1000',{headers:{apikey:CLAVE},cache:'no-store'});if(!x.ok)throw 0;
-const vistos=new Set();filas=(await x.json()).filter(f=>!vistos.has(f.nombre)&&vistos.add(f.nombre)).slice(0,50).map(f=>({n:f.nombre,t:f.tiempo}));aviso=''}catch(e){aviso='Sin conexión con la tabla compartida'}pintar()}
-async function publicar(t){try{const x=await fetch(API,{method:'POST',headers:{apikey:CLAVE,'Content-Type':'application/json'},body:JSON.stringify({nombre:piloto(),tiempo:t})});if(!x.ok)throw 0;cargar()}
+async function cargar(){try{const x=await fetch(API+'?select=*&order=tiempo.asc&limit=1000',{headers:{apikey:CLAVE},cache:'no-store'});if(!x.ok)throw 0;
+const todos=await x.json(),suyo=new Map();for(const f of todos)if(esPais(f.pais)&&!suyo.has(f.nombre))suyo.set(f.nombre,f.pais);
+const vistos=new Set();filas=todos.map(f=>({n:f.nombre,t:f.tiempo,p:esPais(f.pais)?f.pais:suyo.get(f.nombre)||''})).filter(f=>!vistos.has(f.n+'|'+f.p)&&vistos.add(f.n+'|'+f.p)).slice(0,50);aviso=''}catch(e){aviso='Sin conexión con la tabla compartida'}pintar()}
+async function publicar(t,k){try{const x=await fetch(API,{method:'POST',headers:{apikey:CLAVE,'Content-Type':'application/json'},body:JSON.stringify({nombre:piloto(),pais:selPais.value,tiempo:t})});if(!x.ok)throw 0;subido={k,t};try{localStorage.setItem('motodunas.subido',JSON.stringify(subido))}catch(e){}cargar()}
 catch(e){aviso='No se pudo subir tu tiempo';pintar()}}
 setInterval(()=>{if(garaje)cargar()},15000);
 const META=TAU+.06;let prog=0,clock=-3.5,done=false,last3=4;
